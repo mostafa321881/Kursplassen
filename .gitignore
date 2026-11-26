@@ -1,0 +1,31 @@
+# Build files
+bin/
+obj/
+
+# NuGet packages
+/packages/
+
+# JetBrains Rider
+.idea/
+*.iml
+riderModule.iml
+/_ReSharper.Caches/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Local secrets and environment variables
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+
+# Log files
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
