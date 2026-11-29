@@ -26,4 +26,20 @@ public class CoursesController : ControllerBase
 
         return Ok(courses);
     }
+
+    // GET: api/courses/1
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<Course>> GetCourse(int id)
+    {
+        var course = await _context.Courses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        if (course == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(course);
+    }
 }
