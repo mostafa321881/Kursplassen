@@ -42,4 +42,20 @@ public class CoursesController : ControllerBase
 
         return Ok(course);
     }
+
+    // POST: api/courses
+    [HttpPost]
+    public async Task<ActionResult<Course>> CreateCourse(Course course)
+    {
+        course.Id = 0;
+
+        _context.Courses.Add(course);
+
+        await _context.SaveChangesAsync();
+
+        return CreatedAtAction(
+            nameof(GetCourse),
+            new { id = course.Id },
+            course);
+    }
 }
