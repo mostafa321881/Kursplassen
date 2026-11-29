@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Kursplassen.Api.Data;
-using Kursplassen.Api.Models;
 using Kursplassen.Api.DTOs;
+using Kursplassen.Api.Models;
 
 namespace Kursplassen.Api.Controllers;
 
@@ -44,25 +44,25 @@ public class CoursesController : ControllerBase
     {
         var course = await _context.Courses
             .AsNoTracking()
-            .Where(c => c.Id == id)
-            .Select(c => new CourseDto
-            {
-                Id = c.Id,
-                Title = c.Title,
-                Description = c.Description,
-                StartDate = c.StartDate,
-                EndDate = c.EndDate,
-                MaxParticipants = c.MaxParticipants,
-                Price = c.Price
-            })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(c => c.Id == id);
 
         if (course == null)
         {
             return NotFound();
         }
 
-        return Ok(course);
+        var courseDto = new CourseDto
+        {
+            Id = course.Id,
+            Title = course.Title,
+            Description = course.Description,
+            StartDate = course.StartDate,
+            EndDate = course.EndDate,
+            MaxParticipants = course.MaxParticipants,
+            Price = course.Price
+        };
+
+        return Ok(courseDto);
     }
 
     // POST: api/courses
@@ -74,8 +74,8 @@ public class CoursesController : ControllerBase
         {
             Title = createCourseDto.Title,
             Description = createCourseDto.Description,
-            StartDate = createCourseDto.StartDate,
-            EndDate = createCourseDto.EndDate,
+            StartDate = createCourseDto.StartDate!.Value,
+            EndDate = createCourseDto.EndDate!.Value,
             MaxParticipants = createCourseDto.MaxParticipants,
             Price = createCourseDto.Price
         };
@@ -116,8 +116,8 @@ public class CoursesController : ControllerBase
 
         existingCourse.Title = updateCourseDto.Title;
         existingCourse.Description = updateCourseDto.Description;
-        existingCourse.StartDate = updateCourseDto.StartDate;
-        existingCourse.EndDate = updateCourseDto.EndDate;
+        existingCourse.StartDate = updateCourseDto.StartDate!.Value;
+        existingCourse.EndDate = updateCourseDto.EndDate!.Value;
         existingCourse.MaxParticipants = updateCourseDto.MaxParticipants;
         existingCourse.Price = updateCourseDto.Price;
 
