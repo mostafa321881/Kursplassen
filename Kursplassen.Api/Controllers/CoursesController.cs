@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Kursplassen.Api.Data;
 using Kursplassen.Api.Models;
@@ -57,5 +58,34 @@ public class CoursesController : ControllerBase
             nameof(GetCourse),
             new { id = course.Id },
             course);
+    }
+
+    // PUT: api/courses/1
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateCourse(int id, Course course)
+    {
+        if (id != course.Id)
+        {
+            return BadRequest("Course ID mismatch.");
+        }
+
+        var existingCourse = await _context.Courses
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        if (existingCourse == null)
+        {
+            return NotFound();
+        }
+
+        existingCourse.Title = course.Title;
+        existingCourse.Description = course.Description;
+        existingCourse.StartDate = course.StartDate;
+        existingCourse.EndDate = course.EndDate;
+        existingCourse.MaxParticipants = course.MaxParticipants;
+        existingCourse.Price = course.Price;
+
+        await _context.SaveChangesAsync();
+
+        return NoContent();
     }
 }
