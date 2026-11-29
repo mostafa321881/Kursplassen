@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Kursplassen.Api.Data;
+using Kursplassen.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(
         connectionString,
         ServerVersion.AutoDetect(connectionString)));
+
+// Register application services.
+builder.Services.AddScoped<ICourseService, CourseService>();
 
 var app = builder.Build();
 

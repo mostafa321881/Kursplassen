@@ -1,8 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Kursplassen.Api.Data;
 using Kursplassen.Api.DTOs;
-using Kursplassen.Api.Models;
+using Kursplassen.Api.Services;
 
 namespace Kursplassen.Api.Controllers;
 
@@ -10,30 +8,18 @@ namespace Kursplassen.Api.Controllers;
 [Route("api/[controller]")]
 public class CoursesController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly ICourseService _courseService;
 
-    public CoursesController(AppDbContext context)
+    public CoursesController(ICourseService courseService)
     {
-        _context = context;
+        _courseService = courseService;
     }
 
     // GET: api/courses
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CourseDto>>> GetCourses()
     {
-        var courses = await _context.Courses
-            .AsNoTracking()
-            .Select(c => new CourseDto
-            {
-                Id = c.Id,
-                Title = c.Title,
-                Description = c.Description,
-                StartDate = c.StartDate,
-                EndDate = c.EndDate,
-                MaxParticipants = c.MaxParticipants,
-                Price = c.Price
-            })
-            .ToListAsync();
+        var courses = await _courseService.GetCoursesAsync();
 
         return Ok(courses);
     }
@@ -42,27 +28,14 @@ public class CoursesController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<CourseDto>> GetCourse(int id)
     {
-        var course = await _context.Courses
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == id);
+        var course = await _courseService.GetCourseByIdAsync(id);
 
         if (course == null)
         {
             return NotFound();
         }
 
-        var courseDto = new CourseDto
-        {
-            Id = course.Id,
-            Title = course.Title,
-            Description = course.Description,
-            StartDate = course.StartDate,
-            EndDate = course.EndDate,
-            MaxParticipants = course.MaxParticipants,
-            Price = course.Price
-        };
-
-        return Ok(courseDto);
+        return Ok(course);
     }
 
     // POST: api/courses
@@ -70,35 +43,13 @@ public class CoursesController : ControllerBase
     public async Task<ActionResult<CourseDto>> CreateCourse(
         CreateCourseDto createCourseDto)
     {
-        var course = new Course
-        {
-            Title = createCourseDto.Title,
-            Description = createCourseDto.Description,
-            StartDate = createCourseDto.StartDate!.Value,
-            EndDate = createCourseDto.EndDate!.Value,
-            MaxParticipants = createCourseDto.MaxParticipants,
-            Price = createCourseDto.Price
-        };
-
-        _context.Courses.Add(course);
-
-        await _context.SaveChangesAsync();
-
-        var courseDto = new CourseDto
-        {
-            Id = course.Id,
-            Title = course.Title,
-            Description = course.Description,
-            StartDate = course.StartDate,
-            EndDate = course.EndDate,
-            MaxParticipants = course.MaxParticipants,
-            Price = course.Price
-        };
+        var course = await _courseService.CreateCourseAsync(
+            createCourseDto);
 
         return CreatedAtAction(
             nameof(GetCourse),
             new { id = course.Id },
-            courseDto);
+            course);
     }
 
     // PUT: api/courses/1
@@ -106,22 +57,13 @@ public class CoursesController : ControllerBase
     public async Task<IActionResult> UpdateCourse(
         int id, UpdateCourseDto updateCourseDto)
     {
-        var existingCourse = await _context.Courses
-            .FirstOrDefaultAsync(c => c.Id == id);
+        var updated = await _courseService.UpdateCourseAsync(
+            id, updateCourseDto);
 
-        if (existingCourse == null)
+        if (!updated)
         {
             return NotFound();
         }
-
-        existingCourse.Title = updateCourseDto.Title;
-        existingCourse.Description = updateCourseDto.Description;
-        existingCourse.StartDate = updateCourseDto.StartDate!.Value;
-        existingCourse.EndDate = updateCourseDto.EndDate!.Value;
-        existingCourse.MaxParticipants = updateCourseDto.MaxParticipants;
-        existingCourse.Price = updateCourseDto.Price;
-
-        await _context.SaveChangesAsync();
 
         return NoContent();
     }
@@ -130,17 +72,12 @@ public class CoursesController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteCourse(int id)
     {
-        var course = await _context.Courses
-            .FirstOrDefaultAsync(c => c.Id == id);
+        var deleted = await _courseService.DeleteCourseAsync(id);
 
-        if (course == null)
+        if (!deleted)
         {
             return NotFound();
         }
-
-        _context.Courses.Remove(course);
-
-        await _context.SaveChangesAsync();
 
         return NoContent();
     }
