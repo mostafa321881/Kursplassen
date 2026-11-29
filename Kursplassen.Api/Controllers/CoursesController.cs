@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Kursplassen.Api.Data;
 using Kursplassen.Api.Models;
@@ -83,6 +82,25 @@ public class CoursesController : ControllerBase
         existingCourse.EndDate = course.EndDate;
         existingCourse.MaxParticipants = course.MaxParticipants;
         existingCourse.Price = course.Price;
+
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    // DELETE: api/courses/1
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteCourse(int id)
+    {
+        var course = await _context.Courses
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        if (course == null)
+        {
+            return NotFound();
+        }
+
+        _context.Courses.Remove(course);
 
         await _context.SaveChangesAsync();
 
