@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Kursplassen.Api.Data;
 using Kursplassen.Api.Services;
+using Kursplassen.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ICourseService, CourseService>();
 
 var app = builder.Build();
+
+// Register global exception-handling middleware.
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
