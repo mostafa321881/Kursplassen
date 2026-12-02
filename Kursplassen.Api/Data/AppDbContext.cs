@@ -12,4 +12,17 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     }
 
     public DbSet<Course> Courses { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        // Configure course ownership.
+        builder.Entity<Course>()
+            .HasOne(c => c.Instructor)
+            .WithMany()
+            .HasForeignKey(c => c.InstructorId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }

@@ -1,4 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Kursplassen.Api.Constants;
 using Kursplassen.Api.DTOs;
 using Kursplassen.Api.Services;
 
@@ -39,12 +42,21 @@ public class CoursesController : ControllerBase
     }
 
     // POST: api/courses
+    [Authorize(Roles = UserRoles.Instructor)]
     [HttpPost]
     public async Task<ActionResult<CourseDto>> CreateCourse(
         CreateCourseDto createCourseDto)
     {
+        var instructorId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(instructorId))
+        {
+            return Unauthorized();
+        }
+
         var course = await _courseService.CreateCourseAsync(
-            createCourseDto);
+            createCourseDto, instructorId);
 
         return CreatedAtAction(
             nameof(GetCourse),
@@ -53,12 +65,21 @@ public class CoursesController : ControllerBase
     }
 
     // PUT: api/courses/1
+    [Authorize(Roles = UserRoles.Instructor)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateCourse(
         int id, UpdateCourseDto updateCourseDto)
     {
+        var instructorId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(instructorId))
+        {
+            return Unauthorized();
+        }
+
         var updated = await _courseService.UpdateCourseAsync(
-            id, updateCourseDto);
+            id, updateCourseDto, instructorId);
 
         if (!updated)
         {
@@ -69,10 +90,20 @@ public class CoursesController : ControllerBase
     }
 
     // DELETE: api/courses/1
+    [Authorize(Roles = UserRoles.Instructor)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteCourse(int id)
     {
-        var deleted = await _courseService.DeleteCourseAsync(id);
+        var instructorId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(instructorId))
+        {
+            return Unauthorized();
+        }
+
+        var deleted = await _courseService.DeleteCourseAsync(
+            id, instructorId);
 
         if (!deleted)
         {

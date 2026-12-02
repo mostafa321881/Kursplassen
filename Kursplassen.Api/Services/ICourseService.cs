@@ -8,9 +8,12 @@ public interface ICourseService
 
     Task<CourseDto?> GetCourseByIdAsync(int id);
 
-    Task<CourseDto> CreateCourseAsync(CreateCourseDto dto);
+    Task<CourseDto> CreateCourseAsync(
+        CreateCourseDto dto, string instructorId);
 
-    Task<bool> UpdateCourseAsync(int id, UpdateCourseDto dto);
+    Task<bool> UpdateCourseAsync(
+        int id, UpdateCourseDto dto, string instructorId);
 
-    Task<bool> DeleteCourseAsync(int id);
+    Task<bool> DeleteCourseAsync(
+        int id, string instructorId);
 }

@@ -32,7 +32,8 @@ public class CourseService : ICourseService
         return course == null ? null : MapToDto(course);
     }
 
-    public async Task<CourseDto> CreateCourseAsync(CreateCourseDto dto)
+    public async Task<CourseDto> CreateCourseAsync(
+        CreateCourseDto dto, string instructorId)
     {
         var course = new Course
         {
@@ -41,7 +42,8 @@ public class CourseService : ICourseService
             StartDate = dto.StartDate!.Value,
             EndDate = dto.EndDate!.Value,
             MaxParticipants = dto.MaxParticipants,
-            Price = dto.Price
+            Price = dto.Price,
+            InstructorId = instructorId
         };
 
         _context.Courses.Add(course);
@@ -50,9 +52,13 @@ public class CourseService : ICourseService
         return MapToDto(course);
     }
 
-    public async Task<bool> UpdateCourseAsync(int id, UpdateCourseDto dto)
+    public async Task<bool> UpdateCourseAsync(
+        int id, UpdateCourseDto dto, string instructorId)
     {
-        var course = await _context.Courses.FindAsync(id);
+        var course = await _context.Courses
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                c.InstructorId == instructorId);
 
         if (course == null)
         {
@@ -71,9 +77,13 @@ public class CourseService : ICourseService
         return true;
     }
 
-    public async Task<bool> DeleteCourseAsync(int id)
+    public async Task<bool> DeleteCourseAsync(
+        int id, string instructorId)
     {
-        var course = await _context.Courses.FindAsync(id);
+        var course = await _context.Courses
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                c.InstructorId == instructorId);
 
         if (course == null)
         {

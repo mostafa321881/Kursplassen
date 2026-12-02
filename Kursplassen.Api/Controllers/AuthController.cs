@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Kursplassen.Api.Constants;
 using Kursplassen.Api.DTOs;
 using Kursplassen.Api.Models;
 using Kursplassen.Api.Services;
@@ -41,9 +42,29 @@ public class AuthController : ControllerBase
             return BadRequest(result.Errors);
         }
 
+        // Assign the default Participant role.
+        var roleResult = await _userManager.AddToRoleAsync(
+            user, UserRoles.Participant);
+
+        if (!roleResult.Succeeded)
+        {
+            // Remove the incomplete account.
+            var deleteResult = await _userManager.DeleteAsync(user);
+
+            if (!deleteResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    "Failed to remove incomplete user account.");
+            }
+
+            throw new InvalidOperationException(
+                "Failed to assign the default user role.");
+        }
+
         return StatusCode(StatusCodes.Status201Created, new
         {
-            Message = "User registered successfully."
+            Message = "User registered successfully.",
+            Role = UserRoles.Participant
         });
     }
 

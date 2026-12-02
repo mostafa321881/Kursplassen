@@ -119,6 +119,12 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 var app = builder.Build();
 
+// Seed application roles.
+using (var scope = app.Services.CreateScope())
+{
+    await RoleSeeder.SeedRolesAsync(scope.ServiceProvider);
+}
+
 // Register global exception-handling middleware.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 

@@ -15,4 +15,9 @@ public class Course
     public int MaxParticipants { get; set; }
 
     public decimal Price { get; set; }
+
+    // Course ownership
+    public string InstructorId { get; set; } = string.Empty;
+
+    public ApplicationUser Instructor { get; set; } = null!;
 }
