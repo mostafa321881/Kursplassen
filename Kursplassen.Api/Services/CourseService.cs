@@ -16,18 +16,41 @@ public class CourseService : ICourseService
 
     public async Task<List<CourseDto>> GetCoursesAsync()
     {
+        var now = DateTime.UtcNow;
+
         var courses = await _context.Courses
             .AsNoTracking()
+            .Where(c =>
+                c.Status == CourseStatus.Published &&
+                c.StartDate > now)
+            .OrderBy(c => c.StartDate)
             .ToListAsync();
 
         return courses.Select(MapToDto).ToList();
     }
 
-    public async Task<CourseDto?> GetCourseByIdAsync(int id)
+    public async Task<List<CourseDto>> GetMyCoursesAsync(
+        string instructorId)
+    {
+        var courses = await _context.Courses
+            .AsNoTracking()
+            .Where(c => c.InstructorId == instructorId)
+            .OrderBy(c => c.StartDate)
+            .ToListAsync();
+
+        return courses.Select(MapToDto).ToList();
+    }
+
+    public async Task<CourseDto?> GetCourseByIdAsync(
+        int id, string? instructorId = null)
     {
         var course = await _context.Courses
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                (c.Status == CourseStatus.Published ||
+                 (instructorId != null &&
+                  c.InstructorId == instructorId)));
 
         return course == null ? null : MapToDto(course);
     }
@@ -39,10 +62,12 @@ public class CourseService : ICourseService
         {
             Title = dto.Title,
             Description = dto.Description,
-            StartDate = dto.StartDate!.Value,
-            EndDate = dto.EndDate!.Value,
+            StartDate = dto.StartDate!.Value.UtcDateTime,
+            EndDate = dto.EndDate!.Value.UtcDateTime,
+            Location = dto.Location.Trim(),
             MaxParticipants = dto.MaxParticipants,
             Price = dto.Price,
+            Status = dto.Status,
             InstructorId = instructorId
         };
 
@@ -67,10 +92,12 @@ public class CourseService : ICourseService
 
         course.Title = dto.Title;
         course.Description = dto.Description;
-        course.StartDate = dto.StartDate!.Value;
-        course.EndDate = dto.EndDate!.Value;
+        course.StartDate = dto.StartDate!.Value.UtcDateTime;
+        course.EndDate = dto.EndDate!.Value.UtcDateTime;
+        course.Location = dto.Location.Trim();
         course.MaxParticipants = dto.MaxParticipants;
         course.Price = dto.Price;
+        course.Status = dto.Status!.Value;
 
         await _context.SaveChangesAsync();
 
@@ -105,8 +132,10 @@ public class CourseService : ICourseService
             Description = course.Description,
             StartDate = course.StartDate,
             EndDate = course.EndDate,
+            Location = course.Location,
             MaxParticipants = course.MaxParticipants,
-            Price = course.Price
+            Price = course.Price,
+            Status = course.Status
         };
     }
 }

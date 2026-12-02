@@ -12,9 +12,13 @@ public class Course
 
     public DateTime EndDate { get; set; }
 
+    public string Location { get; set; } = string.Empty;
+
     public int MaxParticipants { get; set; }
 
     public decimal Price { get; set; }
+
+    public CourseStatus Status { get; set; } = CourseStatus.Draft;
 
     // Course ownership
     public string InstructorId { get; set; } = string.Empty;

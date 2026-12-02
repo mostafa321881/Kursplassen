@@ -1,4 +1,6 @@
-﻿namespace Kursplassen.Api.DTOs;
+﻿using Kursplassen.Api.Models;
+
+namespace Kursplassen.Api.DTOs;
 
 public class CourseDto
 {
@@ -12,7 +14,11 @@ public class CourseDto
 
     public DateTime EndDate { get; set; }
 
+    public string Location { get; set; } = string.Empty;
+
     public int MaxParticipants { get; set; }
 
     public decimal Price { get; set; }
+
+    public CourseStatus Status { get; set; }
 }

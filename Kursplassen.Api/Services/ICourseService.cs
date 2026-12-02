@@ -6,7 +6,11 @@ public interface ICourseService
 {
     Task<List<CourseDto>> GetCoursesAsync();
 
-    Task<CourseDto?> GetCourseByIdAsync(int id);
+    Task<List<CourseDto>> GetMyCoursesAsync(
+        string instructorId);
+
+    Task<CourseDto?> GetCourseByIdAsync(
+        int id, string? instructorId = null);
 
     Task<CourseDto> CreateCourseAsync(
         CreateCourseDto dto, string instructorId);

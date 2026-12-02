@@ -27,11 +27,40 @@ public class CoursesController : ControllerBase
         return Ok(courses);
     }
 
+    // GET: api/courses/mine
+    [Authorize(Roles = UserRoles.Instructor)]
+    [HttpGet("mine")]
+    public async Task<ActionResult<IEnumerable<CourseDto>>> GetMyCourses()
+    {
+        var instructorId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(instructorId))
+        {
+            return Unauthorized();
+        }
+
+        var courses = await _courseService.GetMyCoursesAsync(
+            instructorId);
+
+        return Ok(courses);
+    }
+
     // GET: api/courses/1
     [HttpGet("{id:int}")]
     public async Task<ActionResult<CourseDto>> GetCourse(int id)
     {
-        var course = await _courseService.GetCourseByIdAsync(id);
+        string? instructorId = null;
+
+        if (User.Identity?.IsAuthenticated == true &&
+            User.IsInRole(UserRoles.Instructor))
+        {
+            instructorId = User.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+        }
+
+        var course = await _courseService.GetCourseByIdAsync(
+            id, instructorId);
 
         if (course == null)
         {

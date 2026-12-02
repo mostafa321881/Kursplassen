@@ -7,11 +7,18 @@ using Kursplassen.Api.Data;
 using Kursplassen.Api.Services;
 using Kursplassen.Api.Middleware;
 using Kursplassen.Api.Models;
+using Kursplassen.Api.Converters;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new DateTimeOffsetJsonConverter());
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 
 // Configure Swagger with JWT authorization.

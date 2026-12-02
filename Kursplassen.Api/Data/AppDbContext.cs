@@ -17,6 +17,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         base.OnModelCreating(builder);
 
+        // Configure course location.
+        builder.Entity<Course>()
+            .Property(c => c.Location)
+            .IsRequired()
+            .HasMaxLength(200);
+
+        // Configure UTC start date.
+        builder.Entity<Course>()
+            .Property(c => c.StartDate)
+            .HasConversion(
+                value => value,
+                value => DateTime.SpecifyKind(
+                    value, DateTimeKind.Utc));
+
+        // Configure UTC end date.
+        builder.Entity<Course>()
+            .Property(c => c.EndDate)
+            .HasConversion(
+                value => value,
+                value => DateTime.SpecifyKind(
+                    value, DateTimeKind.Utc));
+
         // Configure course ownership.
         builder.Entity<Course>()
             .HasOne(c => c.Instructor)
