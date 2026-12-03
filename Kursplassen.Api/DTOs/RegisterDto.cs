@@ -5,16 +5,12 @@ namespace Kursplassen.Api.DTOs;
 public class RegisterDto
 {
     [Required]
-    [StringLength(100)]
-    public string FirstName { get; set; } = string.Empty;
-
-    [Required]
-    [StringLength(100)]
-    public string LastName { get; set; } = string.Empty;
+    [StringLength(120)]
+    public string DisplayName { get; set; } = string.Empty;
 
     [Required]
     [EmailAddress]
-    [StringLength(256)]
+    [StringLength(254)]
     public string Email { get; set; } = string.Empty;
 
     [Required]

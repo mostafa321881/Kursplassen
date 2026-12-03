@@ -28,10 +28,10 @@ public class AuthController : ControllerBase
     {
         var user = new ApplicationUser
         {
-            FirstName = registerDto.FirstName.Trim(),
-            LastName = registerDto.LastName.Trim(),
+            DisplayName = registerDto.DisplayName.Trim(),
             Email = registerDto.Email.Trim(),
-            UserName = registerDto.Email.Trim()
+            UserName = registerDto.Email.Trim(),
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         var result = await _userManager.CreateAsync(
@@ -122,8 +122,7 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             user.Id,
-            user.FirstName,
-            user.LastName,
+            user.DisplayName,
             user.Email,
             Roles = roles
         });

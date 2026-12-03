@@ -6,6 +6,7 @@ namespace Kursplassen.Api.DTOs;
 public class UpdateCourseDto : IValidatableObject
 {
     [Required]
+    [StringLength(180)]
     public string Title { get; set; } = string.Empty;
 
     [Required]
@@ -18,14 +19,11 @@ public class UpdateCourseDto : IValidatableObject
     public DateTimeOffset? EndDate { get; set; }
 
     [Required]
-    [StringLength(200)]
+    [StringLength(180)]
     public string Location { get; set; } = string.Empty;
 
     [Range(1, int.MaxValue)]
     public int MaxParticipants { get; set; }
-
-    [Range(typeof(decimal), "0", "79228162514264337593543950335")]
-    public decimal Price { get; set; }
 
     [Required]
     [EnumDataType(typeof(CourseStatus))]

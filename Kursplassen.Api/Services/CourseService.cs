@@ -42,7 +42,7 @@ public class CourseService : ICourseService
     }
 
     public async Task<CourseDto?> GetCourseByIdAsync(
-        int id, string? instructorId = null)
+        Guid id, string? instructorId = null)
     {
         var course = await _context.Courses
             .AsNoTracking()
@@ -58,6 +58,8 @@ public class CourseService : ICourseService
     public async Task<CourseDto> CreateCourseAsync(
         CreateCourseDto dto, string instructorId)
     {
+        var now = DateTime.UtcNow;
+
         var course = new Course
         {
             Title = dto.Title,
@@ -66,8 +68,9 @@ public class CourseService : ICourseService
             EndDate = dto.EndDate!.Value.UtcDateTime,
             Location = dto.Location.Trim(),
             MaxParticipants = dto.MaxParticipants,
-            Price = dto.Price,
             Status = dto.Status,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
             InstructorId = instructorId
         };
 
@@ -78,7 +81,7 @@ public class CourseService : ICourseService
     }
 
     public async Task<bool> UpdateCourseAsync(
-        int id, UpdateCourseDto dto, string instructorId)
+        Guid id, UpdateCourseDto dto, string instructorId)
     {
         var course = await _context.Courses
             .FirstOrDefaultAsync(c =>
@@ -86,9 +89,7 @@ public class CourseService : ICourseService
                 c.InstructorId == instructorId);
 
         if (course == null)
-        {
             return false;
-        }
 
         course.Title = dto.Title;
         course.Description = dto.Description;
@@ -96,8 +97,10 @@ public class CourseService : ICourseService
         course.EndDate = dto.EndDate!.Value.UtcDateTime;
         course.Location = dto.Location.Trim();
         course.MaxParticipants = dto.MaxParticipants;
-        course.Price = dto.Price;
         course.Status = dto.Status!.Value;
+
+        // Record the latest course update in UTC.
+        course.UpdatedAtUtc = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
@@ -105,7 +108,7 @@ public class CourseService : ICourseService
     }
 
     public async Task<bool> DeleteCourseAsync(
-        int id, string instructorId)
+        Guid id, string instructorId)
     {
         var course = await _context.Courses
             .FirstOrDefaultAsync(c =>
@@ -113,9 +116,7 @@ public class CourseService : ICourseService
                 c.InstructorId == instructorId);
 
         if (course == null)
-        {
             return false;
-        }
 
         _context.Courses.Remove(course);
         await _context.SaveChangesAsync();
@@ -134,7 +135,6 @@ public class CourseService : ICourseService
             EndDate = course.EndDate,
             Location = course.Location,
             MaxParticipants = course.MaxParticipants,
-            Price = course.Price,
             Status = course.Status
         };
     }

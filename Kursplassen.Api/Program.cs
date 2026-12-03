@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MySqlConnector;
 using Kursplassen.Api.Data;
 using Kursplassen.Api.Services;
 using Kursplassen.Api.Middleware;
@@ -58,10 +59,20 @@ var connectionString = builder.Configuration
                        ?? throw new InvalidOperationException(
                            "Database connection string not found.");
 
+// Disable automatic GUID interpretation.
+var connectionStringBuilder =
+    new MySqlConnectionStringBuilder(connectionString)
+    {
+        GuidFormat = MySqlGuidFormat.None
+    };
+
+var configuredConnectionString =
+    connectionStringBuilder.ConnectionString;
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(
-        connectionString,
-        ServerVersion.AutoDetect(connectionString)));
+        configuredConnectionString,
+        ServerVersion.AutoDetect(configuredConnectionString)));
 
 // Register Data Protection.
 builder.Services.AddDataProtection();
