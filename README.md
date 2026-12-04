@@ -35,8 +35,20 @@ Kursplassen is a course management REST API built with ASP.NET Core and .NET 8.
 - UUID identifiers
 - User and course creation timestamps
 - Course update timestamps
-- Registration database model
-- Database constraints for active registrations
+- Participant course registration
+- Participant-specific registration listing
+- Registration ownership enforcement
+- Registration cancellation
+- Registration history
+- Duplicate active registration prevention
+- Course capacity validation
+- Concurrent registration protection
+- Active registration counts
+- Available seat calculation
+- Course deletion protection
+- Course capacity reduction protection
+- Structured exception logging
+- ProblemDetails error responses
 
 ## Database Design
 
@@ -87,13 +99,15 @@ Foreign keys connect registrations to courses and users.
 
 Restricted foreign key deletion protects referenced records.
 
-The registration database structure is implemented, but registration API endpoints and business logic are not yet completed.
-
 ## Roles and Authorization
 
 New users are automatically assigned the Participant role.
 
-Instructors can create courses and update or delete courses they own.
+Instructors can create courses and update or delete courses they own, subject to business rules.
+
+Participants can register for eligible courses, retrieve their own registrations and cancel their own registrations.
+
+User identities are obtained from authenticated JWT claims rather than trusted from client-supplied user identifiers.
 
 The public course list only returns published courses that have not started.
 
@@ -102,6 +116,23 @@ Published course details are publicly accessible.
 Draft and cancelled course details are accessible only to the instructor who owns the course.
 
 The GET /api/courses/mine endpoint allows instructors to retrieve all their own courses, regardless of publication status or start date.
+
+## API Endpoints
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| POST | /api/auth/register | Public |
+| POST | /api/auth/login | Public |
+| GET | /api/auth/me | Authenticated user |
+| GET | /api/courses | Public |
+| GET | /api/courses/{courseId} | Public for published courses; owner for draft or cancelled courses |
+| GET | /api/courses/mine | Instructor |
+| POST | /api/courses | Instructor |
+| PUT | /api/courses/{courseId} | Course owner |
+| DELETE | /api/courses/{courseId} | Course owner |
+| POST | /api/courses/{courseId}/registrations | Participant |
+| GET | /api/registrations/mine | Participant |
+| DELETE | /api/registrations/{registrationId} | Registration owner |
 
 ## Course Publication Status
 
@@ -138,6 +169,8 @@ Both examples represent the same point in time.
 
 The API converts incoming dates to UTC before storing them in the database.
 
+Registration and cancellation timestamps are generated in UTC.
+
 Database timestamps use datetime(6).
 
 ## Course Validation
@@ -153,6 +186,110 @@ Database timestamps use datetime(6).
 
 Invalid requests return HTTP 400 Bad Request with validation details.
 
+Course capacity cannot be reduced below the number of active registrations.
+
+## Registration Business Rules
+
+A participant can register for a course only when:
+
+- The course exists.
+- The course is published.
+- The course has not started.
+- The course has available capacity.
+- The participant does not already have an active registration for the course.
+
+Successful registrations return HTTP 201 Created.
+
+A missing course returns HTTP 404 Not Found.
+
+Business-rule conflicts return HTTP 409 Conflict with an understandable error message.
+
+Registration ownership is enforced using the authenticated participant identity.
+
+Participants can retrieve only their own registrations.
+
+## Capacity and Concurrent Registration Protection
+
+Registration operations use database transactions with Read Committed isolation.
+
+The service obtains an exclusive lock on the relevant course row using SELECT FOR UPDATE before checking registration eligibility and available capacity.
+
+The active registration count is checked while the course row is locked.
+
+The registration is saved and the transaction is committed before the lock is released.
+
+Concurrent registration requests for the same course therefore coordinate through the same database row lock.
+
+Course updates, course deletion and registration cancellation also acquire the relevant course row lock to coordinate changes affecting capacity.
+
+A database-level unique composite index provides additional protection against duplicate active registrations.
+
+A manual concurrency test with two different participants competing for one available seat produced one successful registration and one HTTP 409 Conflict response.
+
+The final database state contained exactly one active registration for the course.
+
+Automated concurrency testing is still pending.
+
+## Registration Cancellation
+
+Registration cancellation is implemented as a logical cancellation rather than immediate physical deletion.
+
+The cancelled_at_utc timestamp records when a registration was cancelled.
+
+Cancelled registrations no longer count towards course capacity.
+
+The generated active_participant_user_id column becomes NULL after cancellation.
+
+A participant can register again after cancelling a previous registration.
+
+Repeated cancellation of an owned registration is idempotent.
+
+The participant-specific registration list includes active and cancelled registrations.
+
+Registration responses contain an isActive property derived from the cancellation timestamp.
+
+## Course Capacity and Deletion Protection
+
+Course responses include:
+
+- maxParticipants
+- activeRegistrations
+- availableSeats
+
+Available seats are calculated from course capacity minus active registrations.
+
+Cancelled registrations are excluded from the active registration count.
+
+An instructor cannot reduce course capacity below the number of active registrations.
+
+A course with active registrations cannot be deleted.
+
+These business-rule violations return HTTP 409 Conflict.
+
+When a course has no active registrations, its owner can delete it.
+
+Cancelled registration records associated with the course are removed within the same transaction before the course is deleted.
+
+This is an implementation decision that allows course deletion while maintaining foreign key integrity. Cancelled registration history is therefore not retained after the associated course is deleted.
+
+Additional manual and automated tests for these rules are planned.
+
+## Error Handling and Logging
+
+Global exception-handling middleware converts expected business exceptions into ProblemDetails responses.
+
+Business exceptions contain an HTTP status code and an understandable error message.
+
+Unexpected exceptions return HTTP 500 Internal Server Error with a generic message.
+
+Unexpected exception details and stack traces are not exposed to API clients.
+
+Structured warning and error logs include request trace identifiers.
+
+Unexpected exception logging records the exception type without logging the raw exception message.
+
+Further review of application logging and consistency across all HTTP error responses is planned.
+
 ## Database Migration - Course Ownership
 
 Course ownership was introduced using two migrations:
@@ -164,11 +301,11 @@ The first migration adds a nullable InstructorId foreign key to the original Cou
 
 The second migration makes InstructorId mandatory.
 
-For a fresh database, these migrations can be applied normally.
-
 For an existing database containing courses, apply the first migration, assign each existing course to a valid instructor account, and verify that no courses have a NULL InstructorId before applying the second migration.
 
 Existing course ownership must be assigned according to the actual instructor responsible for each course.
+
+The complete migration chain on a fresh empty database still requires verification.
 
 ## Database Migration - Course Location and Status
 
@@ -233,6 +370,12 @@ Database credentials and JWT signing keys are stored outside the source code usi
 
 Sensitive configuration, database backups, password hashes and authentication tokens must not be committed to GitHub.
 
+Public user registration assigns the Participant role.
+
+Instructor privileges are not assigned through public user registration.
+
+A final credential and dependency security review is planned before submission.
+
 ## Manual Testing
 
 The following functionality has been manually tested using Swagger:
@@ -252,21 +395,44 @@ The following functionality has been manually tested using Swagger:
 - Course operations using UUID identifiers
 - Authentication after database migration
 - Course ownership after database migration
+- Successful participant course registration
+- Participant registration listing
+- Registration cancellation
+- Available seat calculation
+- Registration rejection when a course is full
+- Re-registration after cancellation
+- Course deletion rejection when active registrations exist
 
-Database verification was also performed using MySQL queries.
+A manual concurrent registration test was performed using PowerShell and two authenticated participants competing for the last available seat.
+
+The test returned one HTTP 201 Created response and one HTTP 409 Conflict response.
+
+Database verification using MySQL queries confirmed that the course capacity was not exceeded.
+
+This manual test demonstrates the expected behavior for the tested scenario but does not replace automated concurrency testing.
+
+## Build and Migration Verification
+
+The application builds successfully with zero warnings and zero errors.
+
+Entity Framework Core reports no pending model changes since the latest migration.
 
 ## Remaining Work
 
-- Participant course registration endpoints
-- Registration capacity validation
-- Concurrent registration protection
-- Registration cancellation and ownership
-- Course deletion protection when active registrations exist
-- Active registration counts and available seats
+- Complete remaining registration business-rule tests
+- Verify registration ownership and authorization regression cases
+- Verify course capacity reduction protection
+- Verify course deletion after all registrations are cancelled
+- Verify the complete migration chain on a fresh database
 - Health check endpoint
 - Rate limiting
-- Structured application logging
-- Automated unit and integration tests
+- Complete structured application logging review
+- Consistent HTTP error response review
+- Swagger authorization documentation improvements
+- Automated unit tests
+- Automated integration tests
+- Automated concurrency tests
+- Final credential and dependency security review
 - API request examples
 - Complete setup and execution instructions
 - AI usage reflection
@@ -275,3 +441,7 @@ Database verification was also performed using MySQL queries.
 ## Project Status
 
 Currently under development.
+
+Core course management, authentication, authorization and participant registration functionality are implemented.
+
+Further testing, operational requirements and final documentation remain in progress.

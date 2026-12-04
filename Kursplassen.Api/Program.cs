@@ -120,7 +120,6 @@ builder.Services.AddAuthentication(
 
                 ValidIssuer = jwtIssuer,
                 ValidAudience = jwtAudience,
-
                 IssuerSigningKey = new SymmetricSecurityKey(
                     Convert.FromBase64String(jwtKey)),
 
@@ -134,6 +133,7 @@ builder.Services.AddAuthorization();
 // Register application services.
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 
 var app = builder.Build();
 

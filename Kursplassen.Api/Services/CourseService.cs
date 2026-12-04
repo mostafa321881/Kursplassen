@@ -1,5 +1,7 @@
-﻿using Kursplassen.Api.Data;
+﻿using System.Data;
+using Kursplassen.Api.Data;
 using Kursplassen.Api.DTOs;
+using Kursplassen.Api.Exceptions;
 using Kursplassen.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,41 +20,39 @@ public class CourseService : ICourseService
     {
         var now = DateTime.UtcNow;
 
-        var courses = await _context.Courses
-            .AsNoTracking()
-            .Where(c =>
-                c.Status == CourseStatus.Published &&
-                c.StartDate > now)
-            .OrderBy(c => c.StartDate)
+        return await ProjectCourses(
+                _context.Courses
+                    .AsNoTracking()
+                    .Where(c =>
+                        c.Status == CourseStatus.Published &&
+                        c.StartDate > now)
+                    .OrderBy(c => c.StartDate))
             .ToListAsync();
-
-        return courses.Select(MapToDto).ToList();
     }
 
     public async Task<List<CourseDto>> GetMyCoursesAsync(
         string instructorId)
     {
-        var courses = await _context.Courses
-            .AsNoTracking()
-            .Where(c => c.InstructorId == instructorId)
-            .OrderBy(c => c.StartDate)
+        return await ProjectCourses(
+                _context.Courses
+                    .AsNoTracking()
+                    .Where(c => c.InstructorId == instructorId)
+                    .OrderBy(c => c.StartDate))
             .ToListAsync();
-
-        return courses.Select(MapToDto).ToList();
     }
 
     public async Task<CourseDto?> GetCourseByIdAsync(
         Guid id, string? instructorId = null)
     {
-        var course = await _context.Courses
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c =>
-                c.Id == id &&
-                (c.Status == CourseStatus.Published ||
-                 (instructorId != null &&
-                  c.InstructorId == instructorId)));
-
-        return course == null ? null : MapToDto(course);
+        return await ProjectCourses(
+                _context.Courses
+                    .AsNoTracking()
+                    .Where(c =>
+                        c.Id == id &&
+                        (c.Status == CourseStatus.Published ||
+                         (instructorId != null &&
+                          c.InstructorId == instructorId))))
+            .FirstOrDefaultAsync();
     }
 
     public async Task<CourseDto> CreateCourseAsync(
@@ -77,55 +77,6 @@ public class CourseService : ICourseService
         _context.Courses.Add(course);
         await _context.SaveChangesAsync();
 
-        return MapToDto(course);
-    }
-
-    public async Task<bool> UpdateCourseAsync(
-        Guid id, UpdateCourseDto dto, string instructorId)
-    {
-        var course = await _context.Courses
-            .FirstOrDefaultAsync(c =>
-                c.Id == id &&
-                c.InstructorId == instructorId);
-
-        if (course == null)
-            return false;
-
-        course.Title = dto.Title;
-        course.Description = dto.Description;
-        course.StartDate = dto.StartDate!.Value.UtcDateTime;
-        course.EndDate = dto.EndDate!.Value.UtcDateTime;
-        course.Location = dto.Location.Trim();
-        course.MaxParticipants = dto.MaxParticipants;
-        course.Status = dto.Status!.Value;
-
-        // Record the latest course update in UTC.
-        course.UpdatedAtUtc = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-
-        return true;
-    }
-
-    public async Task<bool> DeleteCourseAsync(
-        Guid id, string instructorId)
-    {
-        var course = await _context.Courses
-            .FirstOrDefaultAsync(c =>
-                c.Id == id &&
-                c.InstructorId == instructorId);
-
-        if (course == null)
-            return false;
-
-        _context.Courses.Remove(course);
-        await _context.SaveChangesAsync();
-
-        return true;
-    }
-
-    private static CourseDto MapToDto(Course course)
-    {
         return new CourseDto
         {
             Id = course.Id,
@@ -135,7 +86,124 @@ public class CourseService : ICourseService
             EndDate = course.EndDate,
             Location = course.Location,
             MaxParticipants = course.MaxParticipants,
-            Status = course.Status
+            Status = course.Status,
+            ActiveRegistrations = 0
         };
+    }
+
+    public async Task<bool> UpdateCourseAsync(
+        Guid id, UpdateCourseDto dto, string instructorId)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted);
+
+        var course = await LockCourseAsync(id);
+
+        if (course == null ||
+            course.InstructorId != instructorId)
+        {
+            return false;
+        }
+
+        var activeRegistrations = await _context.Registrations
+            .CountAsync(r =>
+                r.CourseId == id &&
+                r.CancelledAtUtc == null);
+
+        if (dto.MaxParticipants < activeRegistrations)
+        {
+            throw new BusinessException(
+                "Course capacity cannot be lower than the number of active registrations.",
+                StatusCodes.Status409Conflict);
+        }
+
+        course.Title = dto.Title;
+        course.Description = dto.Description;
+        course.StartDate = dto.StartDate!.Value.UtcDateTime;
+        course.EndDate = dto.EndDate!.Value.UtcDateTime;
+        course.Location = dto.Location.Trim();
+        course.MaxParticipants = dto.MaxParticipants;
+        course.Status = dto.Status!.Value;
+        course.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return true;
+    }
+
+    public async Task<bool> DeleteCourseAsync(
+        Guid id, string instructorId)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted);
+
+        var course = await LockCourseAsync(id);
+
+        if (course == null ||
+            course.InstructorId != instructorId)
+        {
+            return false;
+        }
+
+        var hasActiveRegistrations =
+            await _context.Registrations.AnyAsync(r =>
+                r.CourseId == id &&
+                r.CancelledAtUtc == null);
+
+        if (hasActiveRegistrations)
+        {
+            throw new BusinessException(
+                "A course with active registrations cannot be deleted.",
+                StatusCodes.Status409Conflict);
+        }
+
+        // Remove cancelled registrations before deleting
+        // the course because the foreign key uses Restrict.
+        await _context.Registrations
+            .Where(r =>
+                r.CourseId == id &&
+                r.CancelledAtUtc != null)
+            .ExecuteDeleteAsync();
+
+        _context.Courses.Remove(course);
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return true;
+    }
+
+    private async Task<Course?> LockCourseAsync(Guid courseId)
+    {
+        var courses = await _context.Courses
+            .FromSqlInterpolated(
+                $"SELECT * FROM `courses` WHERE `id` = {courseId.ToString()} FOR UPDATE")
+            .ToListAsync();
+
+        return courses.SingleOrDefault();
+    }
+
+    private IQueryable<CourseDto> ProjectCourses(
+        IQueryable<Course> courses)
+    {
+        return courses.Select(course => new CourseDto
+        {
+            Id = course.Id,
+            Title = course.Title,
+            Description = course.Description,
+            StartDate = course.StartDate,
+            EndDate = course.EndDate,
+            Location = course.Location,
+            MaxParticipants = course.MaxParticipants,
+            Status = course.Status,
+
+            ActiveRegistrations = _context.Registrations
+                .Count(r =>
+                    r.CourseId == course.Id &&
+                    r.CancelledAtUtc == null)
+        });
     }
 }

@@ -19,4 +19,9 @@ public class CourseDto
     public int MaxParticipants { get; set; }
 
     public CourseStatus Status { get; set; }
+
+    public int ActiveRegistrations { get; set; }
+
+    public int AvailableSeats =>
+        Math.Max(0, MaxParticipants - ActiveRegistrations);
 }
